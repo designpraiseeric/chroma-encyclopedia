@@ -19,6 +19,7 @@ jobs:
       - run: pip install pillow
       - run: npm ci
       - run: npm run build
+        env: { COLOREDLENS_VERSION: '1.0.${{ github.run_number }}' }
       - name: Add Android platform
         run: npx cap add android
       - name: App icons and splash
@@ -29,14 +30,38 @@ jobs:
         run: |
           sed -i "s/versionCode [0-9]*/versionCode ${{ github.run_number }}/" android/app/build.gradle
           sed -i "s/versionName \"[^\"]*\"/versionName \"1.0.${{ github.run_number }}\"/" android/app/build.gradle
-      - name: Stable signing key (so updates install over the old version)
-        run: mkdir -p ~/.android && cp android-keystore/chroma-debug.keystore ~/.android/debug.keystore
+      - name: Signing key (private release key, so every update installs over the last one)
+        env: { ANDROID_RELEASE_PASSWORD: '${{ secrets.ANDROID_RELEASE_PASSWORD }}' }
+        run: |
+          if [ -z "$ANDROID_RELEASE_PASSWORD" ]; then echo "::error::Add the repository secret ANDROID_RELEASE_PASSWORD (see SIGNING.md). Nothing is released without it."; exit 1; fi
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in android-keystore/coloredlens-release.jks.enc -out android-keystore/coloredlens-release.jks -pass env:ANDROID_RELEASE_PASSWORD
+          cat >> android/app/build.gradle <<'GRADLE'
+
+          android {
+              signingConfigs {
+                  release {
+                      storeFile file("${rootDir}/../android-keystore/coloredlens-release.jks")
+                      storePassword System.getenv("ANDROID_RELEASE_PASSWORD")
+                      keyAlias 'coloredlens'
+                      keyPassword System.getenv("ANDROID_RELEASE_PASSWORD")
+                  }
+              }
+              buildTypes { release { signingConfig signingConfigs.release; minifyEnabled false } }
+              lint { checkReleaseBuilds false; abortOnError false }
+          }
+          GRADLE
       - name: Accept SDK licences
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
       - name: Build APK
         working-directory: android
-        run: ./gradlew assembleDebug --no-daemon
-      - run: cp android/app/build/outputs/apk/debug/app-debug.apk ColoredLens-1.0.${{ github.run_number }}.apk
+        env: { ANDROID_RELEASE_PASSWORD: '${{ secrets.ANDROID_RELEASE_PASSWORD }}' }
+        run: ./gradlew assembleRelease --no-daemon
+      - run: cp android/app/build/outputs/apk/release/app-release.apk ColoredLens-1.0.${{ github.run_number }}.apk
+      - name: Check the signature
+        run: |
+          SIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          GOT=$("$SIGNER" verify --print-certs ColoredLens-1.0.${{ github.run_number }}.apk | grep -m1 'SHA-256 digest' | awk '{print $NF}')
+          echo "signer: $GOT"; [ "$GOT" = "f55c20329dea38b1931ee61451f4b17eb0ab974291a1593dcc06c3114ec5566e" ] || { echo "APK is not signed with the release key"; exit 1; }
       - uses: actions/upload-artifact@v4
         with: { name: ColoredLens-apk, path: 'ColoredLens-*.apk' }
       - uses: softprops/action-gh-release@v2
@@ -45,6 +70,7 @@ jobs:
           name: Colored Lens 1.0.${{ github.run_number }}
           body: |
             Android app, fully offline. Download the .apk on your phone, open it and allow "Install unknown apps" for your browser or file manager when asked.
+            Already have Colored Lens 1.0.8 or older? Those builds were each signed with a different key, so uninstall the old app once, then install this one. From this version on, every update installs over the last one, and the app tells you when a new version is out.
             Web version: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
           files: ColoredLens-*.apk
           make_latest: true

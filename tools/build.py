@@ -51,7 +51,10 @@ if("serviceWorker"in navigator&&/^https?:$/.test(location.protocol)&&!window.Cap
 if(window.Capacitor){document.addEventListener("click",e=>{const a=e.target.closest('a[href^="http"]');if(a){e.preventDefault();e.stopImmediatePropagation();const B=window.Capacitor.Plugins&&window.Capacitor.Plugins.Browser;B?B.open({url:a.href,toolbarColor:"#050507"}):window.open(a.href,"_blank")}},true)}
 </script>'''
 h=h.replace('</style>','#offbar{position:fixed;top:0;left:0;right:0;z-index:50;background:#3a2a12;color:#f4e2c0;font:500 12.5px Inter;text-align:center;padding:calc(6px + env(safe-area-inset-top)) 12px 6px;transform:translateY(-100%);transition:transform .25s}#offbar.on{transform:none}\n</style>',1)
-i=h.rfind('</body>');h=h[:i]+sw+h[i:]
+i=h.rfind('</body>');h=h[:i]+sw+'<script src="update.js" defer></script>\n'+h[i:]
+shutil.copy(os.path.join(SRC,'update.js'),f'{W}/update.js')
+# app version (set by the APK workflow) for the in-app update notice
+if os.environ.get('COLOREDLENS_VERSION'):json.dump({'version':os.environ['COLOREDLENS_VERSION']},open(f'{W}/version.json','w'))
 open(f'{W}/index.html','w',encoding='utf-8').write(h)
 # 6 manifest
 json.dump({"name":"Colored Lens: Cinematic Color Encyclopedia","short_name":"Colored Lens","description":"Offline reference on color in film: hue psychology, palettes, narrative devices, auteurs, with Nigerian-context frames.","start_url":"./","scope":"./","display":"standalone","orientation":"any","background_color":"#050507","theme_color":"#050507","categories":["education","reference","photo"],
