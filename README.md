@@ -19,4 +19,4 @@ Local build: `npm ci && pip install pillow && npm run build`, then serve `www/` 
 
 ## License
 
-Code is MIT licensed (see [LICENSE](LICENSE)). Film titles and the FILMGRAB stills they link to belong to their owners.
+Code is under the [PolyForm Shield License 1.0.0](LICENSE): free for any work, client work included; no competing products. The app's writing and images are © DesignPraise Studio, all rights reserved. Film titles and the FILMGRAB stills it links to belong to their owners. Versions before 21 December 2026 were MIT. Other people's code and fonts: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). Names and logos: https://designpraiseeric.pages.dev/license/#trademarks
